@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Arcade</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a12;
+      --card-bg: #111120;
+      --border: rgba(255,255,255,0.07);
+      --text: #d0d0e0;
+      --dim: #555;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    body {
+      animation: pageIn 0.4s ease;
+    }
+
+    @keyframes pageIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 72px 24px 52px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(124,77,255,0.14);
+      border: 1px solid rgba(124,77,255,0.3);
+      color: #a07cff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      padding: 5px 16px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 5vw, 3.6rem);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #ffffff 25%, #9c6fff 80%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+
+    header p {
+      margin-top: 14px;
+      color: var(--dim);
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+    }
+
+    .grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 22px;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      position: relative;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      user-select: none;
+    }
+
+    .card:hover {
+      transform: translateY(-8px);
+      box-shadow:
+        0 22px 50px rgba(0,0,0,0.55),
+        0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+
+    .card-thumb-wrap {
+      position: relative;
+      background: color-mix(in srgb, var(--accent) 7%, #0a0a12);
+      overflow: hidden;
+    }
+
+    .card-thumb-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 176px;
+    }
+
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .card:hover .play-overlay { opacity: 1; }
+
+    .play-btn {
+      background: var(--accent);
+      color: #000;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 11px 28px;
+      border-radius: 30px;
+      transform: translateY(10px) scale(0.92);
+      transition: transform 0.22s ease;
+      pointer-events: none;
+    }
+
+    .card:hover .play-btn {
+      transform: translateY(0) scale(1);
+    }
+
+    .card-body {
+      padding: 18px 20px 20px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .card-desc {
+      color: var(--dim);
+      font-size: 0.855rem;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      color: color-mix(in srgb, var(--accent) 85%, #fff);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 24px;
+      color: #2a2a3a;
+      font-size: 0.78rem;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">5 Games</div>
+  <h1>Game Arcade</h1>
+  <p>Pick a game and start playing</p>
+</header>
+
+<main class="grid">
+
+  <div class="card" style="--accent:#f7a600" onclick="launch(this,'games/2048/index.html')">
+    <div class="card-thumb-wrap">
+      <canvas data-game="2048" width="580" height="352"></canvas>
+      <div class="play-overlay"><div class="play-btn">▶ Play</div></div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">2048</div>
+      <div class="card-desc">Slide tiles to merge numbers and reach the 2048 tile. How far can you go?</div>
+      <div class="tags"><span class="tag">Puzzle</span><span class="tag">Strategy</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="--accent:#00e676" onclick="launch(this,'games/snake/index.html')">
+    <div class="card-thumb-wrap">
+      <canvas data-game="snake" width="580" height="352"></canvas>
+      <div class="play-overlay"><div class="play-btn">▶ Play</div></div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">Snake</div>
+      <div class="card-desc">Guide the snake to eat food and grow longer. Avoid hitting yourself!</div>
+      <div class="tags"><span class="tag">Arcade</span><span class="tag">Classic</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="--accent:#7c4dff" onclick="launch(this,'games/tetris/index.html')">
+    <div class="card-thumb-wrap">
+      <canvas data-game="tetris" width="580" height="352"></canvas>
+      <div class="play-overlay"><div class="play-btn">▶ Play</div></div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">Tetris</div>
+      <div class="card-desc">Stack falling blocks, clear lines, and keep the board clean as long as you can.</div>
+      <div class="tags"><span class="tag">Arcade</span><span class="tag">Classic</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="--accent:#40c4ff" onclick="launch(this,'games/minesweeper/index.html')">
+    <div class="card-thumb-wrap">
+      <canvas data-game="minesweeper" width="580" height="352"></canvas>
+      <div class="play-overlay"><div class="play-btn">▶ Play</div></div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">Minesweeper</div>
+      <div class="card-desc">Use logic to clear the minefield without triggering any bombs.</div>
+      <div class="tags"><span class="tag">Puzzle</span><span class="tag">Logic</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="--accent:#ff4081" onclick="launch(this,'games/memory/index.html')">
+    <div class="card-thumb-wrap">
+      <canvas data-game="memory" width="580" height="352"></canvas>
+      <div class="play-overlay"><div class="play-btn">▶ Play</div></div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">Memory Match</div>
+      <div class="card-desc">Flip cards to find matching pairs. Test and train your memory!</div>
+      <div class="tags"><span class="tag">Memory</span><span class="tag">Casual</span></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>Game Arcade · All games run locally in your browser</footer>
+
+<script>
+/* ── Launch animation ─────────────────────────────────── */
+function launch(card, url) {
+  const rect = card.getBoundingClientRect();
+  const accent = getComputedStyle(card).getPropertyValue('--accent').trim();
+
+  const ov = document.createElement('div');
+  Object.assign(ov.style, {
+    position: 'fixed',
+    left: rect.left + 'px',
+    top: rect.top + 'px',
+    width: rect.width + 'px',
+    height: rect.height + 'px',
+    background: accent,
+    borderRadius: '18px',
+    zIndex: '9999',
+    pointerEvents: 'none',
+    transition: [
+      'left .52s cubic-bezier(.25,.46,.45,.94)',
+      'top .52s cubic-bezier(.25,.46,.45,.94)',
+      'width .52s cubic-bezier(.25,.46,.45,.94)',
+      'height .52s cubic-bezier(.25,.46,.45,.94)',
+      'border-radius .52s'
+    ].join(','),
+  });
+  document.body.appendChild(ov);
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    Object.assign(ov.style, { left:'0', top:'0', width:'100vw', height:'100vh', borderRadius:'0' });
+    setTimeout(() => { window.location.href = url; }, 540);
+  }));
+}
+
+/* ── Thumbnail drawers ────────────────────────────────── */
+function draw2048(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#100a00';
+  ctx.fillRect(0, 0, W, H);
+
+  const tileColors = {
+    2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',
+    32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',
+    512:'#edc850',1024:'#edc53f',2048:'#edc22e'
+  };
+  const tiles = [
+    [2048, 512, 128,  32],
+    [  64,  16,   8,   4],
+    [   2,   0,   0,   0],
+    [   0,   0,   0,   0],
+  ];
+
+  const pad = 28, gap = 9, cols = 4;
+  const size = (W - pad * 2 - gap * (cols - 1)) / cols;
+  const startY = (H - size * 2 - gap) / 2;
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 4; c++) {
+      const x = pad + c * (size + gap);
+      const y = startY + r * (size + gap);
+      const val = tiles[r][c];
+      ctx.fillStyle = val ? (tileColors[val] || '#edc22e') : 'rgba(255,255,255,0.04)';
+      ctx.beginPath(); ctx.roundRect(x, y, size, size, 7); ctx.fill();
+      if (val) {
+        ctx.fillStyle = val <= 4 ? '#776e65' : '#f9f6f2';
+        const fs = val >= 1000 ? 17 : val >= 100 ? 20 : 24;
+        ctx.font = `bold ${fs}px -apple-system,sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(val, x + size / 2, y + size / 2);
+      }
+    }
+  }
+
+  ctx.fillStyle = 'rgba(247,166,0,0.12)';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawSnake(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#001408';
+  ctx.fillRect(0, 0, W, H);
+
+  const CELL = 24;
+  ctx.strokeStyle = 'rgba(0,230,118,0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += CELL) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += CELL) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  const snake = [
+    {x:10,y:3},{x:9,y:3},{x:8,y:3},{x:7,y:3},{x:6,y:3},{x:5,y:3},
+    {x:5,y:4},{x:5,y:5},
+    {x:6,y:5},{x:7,y:5},{x:8,y:5},{x:9,y:5},{x:10,y:5},{x:11,y:5},{x:12,y:5},
+    {x:12,y:6},{x:12,y:7},
+    {x:11,y:7},{x:10,y:7},{x:9,y:7}
+  ];
+  const offsetX = (W - 18 * CELL) / 2;
+  const offsetY = (H - 10 * CELL) / 2;
+
+  snake.forEach((s, i) => {
+    const t = i / snake.length;
+    ctx.fillStyle = i === 0 ? '#00e676' : `rgba(0,230,118,${0.9 - t * 0.6})`;
+    if (i === 0) { ctx.shadowColor = '#00e676'; ctx.shadowBlur = 14; }
+    ctx.beginPath();
+    ctx.roundRect(offsetX + s.x * CELL + 2, offsetY + s.y * CELL + 2, CELL - 3, CELL - 3, i === 0 ? 6 : 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  ctx.shadowColor = '#ff4081'; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ff4081';
+  ctx.beginPath();
+  ctx.arc(offsetX + 16 * CELL + CELL/2, offsetY + 7 * CELL + CELL/2, 7, 0, Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawTetris(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#06000e';
+  ctx.fillRect(0, 0, W, H);
+
+  const CELL = 22, COLS = 10, ROWS = H / CELL | 0;
+  const bx = (W - COLS * CELL) / 2;
+  const colors = ['#ff0d72','#0dc2ff','#0dff72','#f538ff','#ff8e0d','#ffe138','#3877ff'];
+  const board = [
+    [0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,0,0,0,0],
+    [0,0,1,1,0,5,0,0,0,0],
+    [0,3,0,3,3,5,5,0,0,0],
+    [0,3,3,4,4,4,5,0,0,0],
+    [2,2,3,4,0,7,7,6,0,0],
+    [2,2,6,4,4,7,6,6,6,0],
+    [2,2,6,6,1,1,1,1,6,3],
+    [2,2,5,5,3,3,6,6,3,3],
+    [5,5,5,2,2,3,6,6,3,3],
+    [5,5,5,2,2,3,7,7,7,3],
+    [4,4,4,4,2,2,7,3,3,3],
+    [4,4,4,4,2,2,7,3,3,3],
+    [7,7,7,7,7,2,2,3,3,3],
+    [7,7,7,7,7,2,2,3,3,3],
+  ];
+
+  for (let r = 0; r < board.length && r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const v = board[r][c];
+      ctx.fillStyle = v ? colors[v-1] : 'rgba(255,255,255,0.025)';
+      ctx.beginPath(); ctx.roundRect(bx + c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2, 2); ctx.fill();
+      if (v) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    }
+  }
+
+  const piece = [{x:5,y:-2},{x:6,y:-2},{x:7,y:-2},{x:7,y:-1}];
+  piece.forEach(p => {
+    if (p.y < 0) return;
+    ctx.fillStyle = '#7c4dff'; ctx.shadowColor = '#7c4dff'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.roundRect(bx + p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2, 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+}
+
+function drawMinesweeper(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#00111e';
+  ctx.fillRect(0, 0, W, H);
+
+  const CELL = 34, COLS = 9, ROWS = 6;
+  const sx = (W - COLS * CELL) / 2, sy = (H - ROWS * CELL) / 2;
+  const numC = ['','#40c4ff','#00e676','#ff4081','#7c4dff','#ff5722','#26c6da','#f06292','#90a4ae'];
+  const board = [
+    ['','','','1','','💣','2',''],
+    ['','1','2','1','2','2','3','1'],
+    ['1','2','💣','2','1','1','💣','1'],
+    ['1','💣','3','2','0','1','2','2'],
+    ['1','2','2','1','0','0','1','💣'],
+    ['0','1','💣','1','0','0','1','1'],
+  ];
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < Math.min(board[r].length, COLS); c++) {
+      const x = sx + c * CELL, y = sy + r * CELL;
+      const v = board[r][c];
+      if (v === '') {
+        ctx.fillStyle = '#1a3a5a';
+      } else if (v === '💣') {
+        ctx.fillStyle = '#2a0a0a';
+      } else {
+        ctx.fillStyle = 'rgba(0,18,40,0.85)';
+      }
+      ctx.beginPath(); ctx.roundRect(x+1,y+1,CELL-2,CELL-2,4); ctx.fill();
+      ctx.strokeStyle = 'rgba(64,196,255,0.18)'; ctx.lineWidth = 0.8; ctx.stroke();
+
+      if (v === '💣') {
+        ctx.font = `${CELL * 0.6}px serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('💣', x + CELL/2, y + CELL/2);
+      } else if (v && v !== '0') {
+        ctx.fillStyle = numC[parseInt(v)] || '#fff';
+        ctx.font = `bold ${CELL * 0.52}px monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(v, x + CELL/2, y + CELL/2);
+      }
+    }
+  }
+}
+
+function drawMemory(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#14000c';
+  ctx.fillRect(0, 0, W, H);
+
+  const emojis = ['🦁','🐯','🦊','🐺','🦄','🐲','🎮','🚀'];
+  const CW = 62, CH = 76, GX = 10, GY = 12;
+  const COLS = 5, ROWS = 2;
+  const sx = (W - COLS * (CW + GX) + GX) / 2;
+  const sy = (H - ROWS * (CH + GY) + GY) / 2;
+  const revealed = [0, -1, -1, 2, -1, 0, -1, 3, 4, -1];
+  const matched = [0, 5];
+
+  for (let i = 0; i < COLS * ROWS; i++) {
+    const r = Math.floor(i / COLS), c = i % COLS;
+    const x = sx + c * (CW + GX), y = sy + r * (CH + GY);
+    const isM = matched.includes(i), isR = revealed[i] >= 0;
+
+    ctx.fillStyle = isM ? 'rgba(255,64,129,0.22)' : isR ? '#220010' : '#1a000e';
+    ctx.strokeStyle = isM ? '#ff4081' : isR ? 'rgba(255,64,129,0.5)' : 'rgba(255,64,129,0.18)';
+    ctx.lineWidth = isM ? 1.5 : 1;
+    ctx.beginPath(); ctx.roundRect(x, y, CW, CH, 9); ctx.fill(); ctx.stroke();
+
+    if (isR || isM) {
+      ctx.font = '28px serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(emojis[revealed[i] >= 0 ? revealed[i] : (i === matched[0] ? 0 : 5)], x + CW/2, y + CH/2);
+    } else {
+      ctx.fillStyle = 'rgba(255,64,129,0.2)';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', x + CW/2, y + CH/2);
+    }
+  }
+}
+
+/* ── Init thumbnails ──────────────────────────────────── */
+const drawMap = { '2048': draw2048, snake: drawSnake, tetris: drawTetris, minesweeper: drawMinesweeper, memory: drawMemory };
+document.querySelectorAll('canvas[data-game]').forEach(c => {
+  const fn = drawMap[c.dataset.game];
+  if (fn) fn(c);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake · Arcade</title>
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root { --accent: #00e676; }
+    body {
+      background: #0a0a12;
+      color: #d0d0e0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      animation: fadeIn .3s ease;
+    }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+    nav {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: rgba(10,10,18,0.9);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .back { color:#555; text-decoration:none; font-size:.85rem; font-weight:600; transition:color .2s; }
+    .back:hover { color: var(--accent); }
+    .nav-sep { color:#333; }
+    .nav-title { font-weight:700; font-size:.95rem; color: var(--accent); }
+    .scores { margin-left:auto; display:flex; gap:20px; }
+    .sc { text-align:center; }
+    .sc-label { font-size:.6rem; color:#444; text-transform:uppercase; letter-spacing:.1em; }
+    .sc-val { font-size:1.15rem; font-weight:700; color: var(--accent); }
+
+    main {
+      flex:1; display:flex; flex-direction:column; align-items:center;
+      justify-content:center; padding:20px; gap:14px;
+    }
+    .wrap { position:relative; display:inline-flex; }
+    canvas {
+      border: 1px solid rgba(0,230,118,0.15);
+      border-radius: 10px;
+      display: block;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px);
+      border-radius: 10px;
+    }
+    .overlay h2 { font-size:1.9rem; font-weight:900; color: var(--accent); }
+    .overlay .sub { color:#777; font-size:.9rem; }
+    .btn {
+      margin-top:8px;
+      background: var(--accent);
+      color:#000; font-weight:700; font-size:.85rem;
+      letter-spacing:.1em; text-transform:uppercase;
+      padding:11px 30px; border-radius:30px;
+      border:none; cursor:pointer; transition:opacity .2s;
+    }
+    .btn:hover { opacity:.85; }
+    .hint { color:#333; font-size:.78rem; letter-spacing:.04em; }
+
+    .speed-badge {
+      font-size:.7rem; color:var(--accent); background:rgba(0,230,118,.1);
+      border:1px solid rgba(0,230,118,.2); padding:3px 10px; border-radius:12px;
+      letter-spacing:.06em;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="../../index.html" class="back">← Arcade</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-title">Snake</span>
+  <div class="scores">
+    <div class="sc"><div class="sc-label">Score</div><div class="sc-val" id="score">0</div></div>
+    <div class="sc"><div class="sc-label">Best</div><div class="sc-val" id="best">0</div></div>
+  </div>
+</nav>
+
+<main>
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+    <span class="speed-badge" id="lvlbadge">Level 1</span>
+  </div>
+  <div class="wrap">
+    <canvas id="c" width="400" height="400"></canvas>
+    <div class="overlay" id="ov">
+      <h2 id="ov-title">Snake</h2>
+      <div class="sub" id="ov-sub">Use arrow keys or swipe to move</div>
+      <button class="btn" onclick="startGame()">▶ Start Game</button>
+    </div>
+  </div>
+  <div class="hint">Arrow keys / WASD · Swipe on mobile · Walls wrap around</div>
+</main>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const CELL = 20, COLS = 20, ROWS = 20;
+
+let snake, dir, nextDir, food, score, best, loop, level;
+best = parseInt(localStorage.getItem('snakeBest') || '0');
+document.getElementById('best').textContent = best;
+
+function startGame() {
+  clearInterval(loop);
+  snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  dir = {x:1,y:0};
+  nextDir = {x:1,y:0};
+  food = randomFood();
+  score = 0;
+  level = 1;
+  document.getElementById('score').textContent = 0;
+  document.getElementById('lvlbadge').textContent = 'Level 1';
+  document.getElementById('ov').style.display = 'none';
+  loop = setInterval(tick, 160);
+  draw();
+}
+
+function randomFood() {
+  let p;
+  do { p = {x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS)}; }
+  while (snake.some(s => s.x===p.x && s.y===p.y));
+  return p;
+}
+
+function tick() {
+  dir = nextDir;
+  const head = {
+    x: (snake[0].x + dir.x + COLS) % COLS,
+    y: (snake[0].y + dir.y + ROWS) % ROWS
+  };
+  if (snake.some(s => s.x===head.x && s.y===head.y)) {
+    clearInterval(loop);
+    if (score > best) {
+      best = score;
+      localStorage.setItem('snakeBest', best);
+      document.getElementById('best').textContent = best;
+    }
+    showOver();
+    return;
+  }
+  snake.unshift(head);
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    document.getElementById('score').textContent = score;
+    food = randomFood();
+    if (score % 5 === 0) {
+      level = Math.floor(score / 5) + 1;
+      document.getElementById('lvlbadge').textContent = `Level ${level}`;
+      clearInterval(loop);
+      loop = setInterval(tick, Math.max(55, 160 - score * 5));
+    }
+  } else {
+    snake.pop();
+  }
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle = '#0a0a12';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(0,230,118,0.04)';
+  ctx.lineWidth = .5;
+  for (let x=0; x<=canvas.width; x+=CELL) { ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke(); }
+  for (let y=0; y<=canvas.height; y+=CELL) { ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke(); }
+
+  // Food glow
+  ctx.shadowColor = '#ff4081'; ctx.shadowBlur = 14;
+  ctx.fillStyle = '#ff4081';
+  ctx.beginPath();
+  ctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, CELL/2-3, 0, Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Snake
+  snake.forEach((seg, i) => {
+    const isHead = i === 0;
+    const alpha = Math.max(0.25, 1 - i * 0.035);
+    if (isHead) { ctx.shadowColor='#00e676'; ctx.shadowBlur=16; }
+    ctx.fillStyle = isHead ? '#00e676' : `rgba(0,200,100,${alpha})`;
+    ctx.beginPath();
+    ctx.roundRect(seg.x*CELL+2, seg.y*CELL+2, CELL-4, CELL-4, isHead ? 5 : 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+}
+
+function showOver() {
+  document.getElementById('ov-title').textContent = 'Game Over';
+  document.getElementById('ov-sub').textContent = `Score: ${score}`;
+  document.getElementById('ov').querySelector('.btn').textContent = '↺ Play Again';
+  document.getElementById('ov').style.display = 'flex';
+  draw();
+}
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  const map = {
+    ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+    w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0},
+    W:{x:0,y:-1}, S:{x:0,y:1}, A:{x:-1,y:0}, D:{x:1,y:0},
+  };
+  const d = map[e.key];
+  if (!d) return;
+  if (!(d.x === -dir.x && d.y === -dir.y)) nextDir = d;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+});
+
+// Touch
+let ts = null;
+canvas.addEventListener('touchstart', e => { ts = {x:e.touches[0].clientX, y:e.touches[0].clientY}; e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchend', e => {
+  if (!ts) return;
+  const dx = e.changedTouches[0].clientX - ts.x;
+  const dy = e.changedTouches[0].clientY - ts.y;
+  const dirs = { right:{x:1,y:0}, left:{x:-1,y:0}, down:{x:0,y:1}, up:{x:0,y:-1} };
+  const d = Math.abs(dx) > Math.abs(dy) ? (dx>0?dirs.right:dirs.left) : (dy>0?dirs.down:dirs.up);
+  if (!(d.x===-dir.x && d.y===-dir.y)) nextDir = d;
+  ts = null; e.preventDefault();
+}, {passive:false});
+</script>
+</body>
+</html>
